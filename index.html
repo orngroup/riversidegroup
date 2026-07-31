@@ -156,6 +156,15 @@ section{padding:56px 0}
 .outcome .row b{color:#fff;min-width:110px;font-weight:700}
 .replay{margin-top:14px;background:var(--teal);color:#fff;border:none;padding:10px 18px;border-radius:24px;
   cursor:pointer;font-weight:600;font-size:14px}
+.replay.ghost{background:transparent;border:1px solid #3a2f6e;color:#B9B4D6}
+.replay.ghost:hover{border-color:var(--teal);color:#fff}
+.voice-toggle{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#B9B4D6;cursor:pointer;user-select:none}
+.voice-toggle input{accent-color:var(--teal);cursor:pointer}
+.demo-running{display:none;background:#241a52;border:1px solid #3a2f6e;border-radius:14px;padding:18px;margin-top:4px}
+.demo-running.show{display:block;animation:pop .3s ease}
+.dr-status{color:var(--teal);font-size:14px;font-weight:600;margin-bottom:12px}
+.dr-status .live{animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 
 /* ---------- CALCULATOR ---------- */
 .calc{background:#fff;border:1px solid var(--line);border-radius:20px;padding:0;overflow:hidden;box-shadow:var(--shadow-lg);
@@ -397,12 +406,14 @@ footer a{color:#c9c4e4}
     <div class="section-head">
       <div class="eyebrow">Interactive · Live call demo</div>
       <h2>Click through a real resident call</h2>
-      <p>Pick a scenario below and watch how Hosted AI handles the conversation — then see exactly what lands with your team at the end.</p>
+      <p>Pick a scenario below and watch a full conversation play out — the way Hosted AI actually greets, listens, confirms a preferred language, checks for other issues and books a convenient time — then see exactly what lands with your team at the end. Turn on <b>voice</b> to hear it read aloud.</p>
     </div>
     <div class="demo">
       <div class="demo-grid">
         <div class="phone">
-          <div class="bar"><span class="dot"></span><span id="callStatus">Incoming call — Riverside</span><span class="tel">0800 ··· ····</span></div>
+          <div class="bar"><span class="dot"></span><span id="callStatus">Incoming call — Riverside</span>
+            <label class="voice-toggle" title="Read the call aloud"><input type="checkbox" id="voiceOn"> 🔊 Voice</label>
+          </div>
           <div class="chat" id="chat"></div>
         </div>
         <div class="demo-side">
@@ -413,6 +424,10 @@ footer a{color:#c9c4e4}
             <button onclick="runScenario('repair')"><span class="em">🔧</span> "We've got no hot water"</button>
             <button onclick="runScenario('critical')"><span class="em">⚡</span> "No running water at all"</button>
             <button onclick="runScenario('complaint')"><span class="em">💬</span> "The contractor didn't turn up"</button>
+          </div>
+          <div class="demo-running" id="demoRunning">
+            <div class="dr-status" id="drStatus">● Call in progress…</div>
+            <button class="replay ghost" onclick="resetDemo()">■ Stop &amp; choose another</button>
           </div>
           <div class="outcome" id="outcome">
             <h4>✓ CASE CREATED &amp; ROUTED</h4>
@@ -590,44 +605,82 @@ function showTab(id, ev){
 var scenarios = {
   damp: {
     status:'On call · Damp & mould',
+    voice:'Damp and mould in the bedroom',
     script:[
-      ['ai',"Hello, you've come through to Riverside. I'll ask a few questions so I can get your request to the right team as quickly as possible. Can I take your name, address and best contact number?"],
-      ['res',"Yes — Sarah Doyle, 14 Example Close, and my mobile's 07700 900 123."],
-      ['ai',"Thank you, Sarah. What's happened at the property?"],
-      ['res',"There's black mould spreading across the bedroom wall, near the window."],
-      ['ai',"I'm sorry to hear that. How long has it been there, and is it in more than one room?"],
-      ['res',"About three weeks now, and it's just the one bedroom so far."],
-      ['ai',"That's really helpful. If you're able to, a couple of photos would help the team before they attend — you can send them by WhatsApp or email. Have you reported this before?"],
-      ['res',"No, this is the first time."],
-      ['ai',"Understood. Because this involves damp and mould, I'm prioritising it and routing it to the right team now. Someone from Riverside will be in touch on the number you've given."]
+      ['ai',"Hello, you've come through to Riverside. My name's Alex and I'm here to help. I'll ask a few questions so I can understand what's happened and get your request to the right team as quickly as possible. First, can I take your name, your address and the best contact number for you?"],
+      ['res',"Yes — it's Sarah Doyle, 14 Example Close, Everton, and my mobile's 07700 900 123."],
+      ['ai',"Thank you, Sarah. Just so we can support you properly — is English the language you'd prefer for this call, or would you be more comfortable in another language?"],
+      ['res',"English is fine, thank you."],
+      ['ai',"Lovely. And can you tell me in your own words what's happened at the property?"],
+      ['res',"There's black mould spreading across the bedroom wall, mostly around the window."],
+      ['ai',"I'm sorry to hear that, that must be worrying. Can I ask a few things so the team arrives prepared? How long has it been there?"],
+      ['res',"About three weeks now, and it seems to be getting worse."],
+      ['ai',"Thank you. Is it only in that one bedroom, or have you noticed it anywhere else — bathroom, ceilings, behind furniture?"],
+      ['res',"Just the one bedroom so far, but it's a big patch."],
+      ['ai',"Understood. Is there any damp smell, or is any bedding or furniture up against that wall? And is anyone in the home affected by it — any breathing difficulties or young children in that room?"],
+      ['res',"There is a musty smell, yes. My son sleeps in there — he's six."],
+      ['ai',"Thank you for telling me, that's important and it helps us prioritise. Have you reported this to Riverside before, or has anyone been in touch or visited about it?"],
+      ['res',"No, this is the first time I've reported it."],
+      ['ai',"That's fine. If you're able to, a couple of photos or a short video would really help the team see it before they attend — you can send those by WhatsApp or email, whichever is easiest. There's no problem at all if you can't."],
+      ['res',"Yes, I can send some photos on WhatsApp."],
+      ['ai',"That's brilliant, thank you. Before I arrange the visit — is there anything else at the property you'd like us to look at while someone's out with you?"],
+      ['res',"Now you mention it, the extractor fan in the bathroom hasn't worked for a while."],
+      ['ai',"Good to know — I'll note the bathroom extractor fan alongside this so it can be looked at in the same visit. Now, what days or times are usually most convenient for you?"],
+      ['res',"Weekday mornings are best, I'm at work in the afternoons."],
+      ['ai',"Weekday mornings — noted. I can offer this Thursday morning, or Monday morning next week. Which suits you better?"],
+      ['res',"Thursday morning would be great."],
+      ['ai',"Perfect. I've provisionally booked Thursday morning and the team will confirm a time window with you. Because this involves damp and mould with a young child in the room, I'm flagging it as a priority so it's handled within the required timescales. I've recorded everything and it's going to the right team now. Thank you for your patience, Sarah — someone from Riverside will be in touch on the number you've given."]
     ],
     outcome:[
-      ['Resident','Sarah Doyle · 14 Example Close'],
-      ['Issue','Black mould, one bedroom, ~3 weeks, spreading'],
-      ['Evidence','Photos invited via WhatsApp'],
+      ['Resident','Sarah Doyle · 14 Example Close, Everton'],
+      ['Language','English (confirmed)'],
+      ['Issue','Black mould, one bedroom, ~3 weeks, worsening; musty smell'],
+      ['Vulnerability','Child (6) sleeps in affected room'],
+      ['Other issue','Bathroom extractor fan not working — added'],
+      ['Evidence','Photos to follow via WhatsApp'],
+      ['Prior contact','None — first report'],
+      ['Appointment','Thu AM (provisional) · weekday mornings preferred'],
       ['Reference','New — no prior report found'],
       ['Routed to','Damp &amp; Mould Team'],
-      ['Priority','Flagged — Awaab\u2019s Law timescales'],
+      ['Priority','Flagged — Awaab\u2019s Law + vulnerability'],
       ['Logged','Shared log + email handover sent']
     ]
   },
   repair: {
     status:'On call · General disrepair',
+    voice:'No hot water',
     script:[
-      ['ai',"Hello, you've come through to Riverside. I'll ask a few quick questions so I can get this to the right team. Can I take your name, address and best number?"],
-      ['res',"John Afolabi, 5 Sample Road, 07700 900 456."],
-      ['ai',"Thanks, John. What can we help with?"],
+      ['ai',"Hello, you've come through to Riverside — my name's Alex. I'll ask a few quick questions so I can get this to the right team for you. Can I start with your name, your address and the best number to reach you on?"],
+      ['res',"John Afolabi, 5 Sample Road, Kirkdale, 07700 900 456."],
+      ['ai',"Thank you, John. Is English the language you'd prefer for this call, or would another be easier for you?"],
+      ['res',"English is good."],
+      ['ai',"Great. Tell me what's happened and I'll take it from there."],
       ['res',"We've had no hot water since last night."],
-      ['ai',"Sorry about that. Is the heating working, or is that off too? And have you noticed any leak around the boiler?"],
-      ['res',"Heating's fine, it's just the hot water. No leaks that I can see."],
-      ['ai',"Got it. Have you reported this before, or do you have a repair reference?"],
-      ['res',"No, first time reporting it."],
-      ['ai',"Thank you. I'm logging this as a responsive repair against your address and sending it to the team now. They'll be in touch to arrange a visit."]
+      ['ai',"Sorry to hear that, I know how disruptive that is. Can I check a couple of things? Is the central heating still working, or is that off as well?"],
+      ['res',"Heating's fine, it's just the hot water that's gone."],
+      ['ai',"Thank you. And around the boiler or hot water tank — can you see any leaking water, or any warning light or error code on the display?"],
+      ['res',"No water leaking. There is a little red light on the front of the boiler, actually."],
+      ['ai',"That's really useful, thank you — I'll pass that detail on so the engineer comes prepared. Is your home all-electric or gas, if you know? And is there anyone in the household who's elderly, unwell, or a young child who'd be particularly affected by having no hot water?"],
+      ['res',"It's a gas boiler. It's just me and my wife, we're both fine."],
+      ['ai',"Understood, thank you. Have you reported this before, or do you already have a repair reference for it?"],
+      ['res',"No, this is the first time I've called about it."],
+      ['ai',"No problem. While an engineer's booked in, is there anything else in the property you'd like looking at in the same visit?"],
+      ['res',"No, just the hot water for now."],
+      ['ai',"That's fine. What days or times are usually most convenient for you?"],
+      ['res',"After 4pm on weekdays, or a Saturday."],
+      ['ai',"After 4pm weekdays or Saturday — noted. I can offer this Friday late afternoon or Saturday morning. Which works better?"],
+      ['res',"Saturday morning, please."],
+      ['ai',"Booked provisionally for Saturday morning, and the team will confirm the window with you. I'm logging this as a responsive repair against your address with the boiler warning light noted, and sending it across now. Thank you, John — someone will be in touch to confirm."]
     ],
     outcome:[
-      ['Resident','John Afolabi · 5 Sample Road'],
-      ['Issue','No hot water since previous night; heating OK; no visible leak'],
-      ['Evidence','Not required for this enquiry'],
+      ['Resident','John Afolabi · 5 Sample Road, Kirkdale'],
+      ['Language','English (confirmed)'],
+      ['Issue','No hot water since previous night; heating OK; gas boiler'],
+      ['Diagnostic','No leak; red warning light on boiler noted'],
+      ['Vulnerability','None reported'],
+      ['Other issues','None'],
+      ['Prior contact','None — first report'],
+      ['Appointment','Sat AM (provisional) · after-4pm/Sat preferred'],
       ['Reference','New repair — logged to address'],
       ['Routed to','Responsive Repairs'],
       ['Priority','Standard responsive'],
@@ -636,54 +689,106 @@ var scenarios = {
   },
   critical: {
     status:'On call · Critical failure',
+    voice:'No running water',
     script:[
-      ['ai',"Hello, you've come through to Riverside. Tell me what's happened and I'll make sure it reaches the right team quickly. Can I start with your name, address and number?"],
-      ['res',"Maria Klein, 22 Test Street, 07700 900 789."],
-      ['ai',"Thank you, Maria. What's the issue?"],
-      ['res',"We've got no running water at all — nothing from any tap in the house."],
-      ['ai',"That's clearly urgent. Is it affecting the whole property, and is the kitchen unusable as a result?"],
-      ['res',"Yes, the whole house. We can't use the kitchen or bathroom."],
-      ['ai',"Thank you. I'm treating this as an urgent property failure and prioritising it immediately. I'm creating the case now and alerting the urgent team — someone will be in touch very shortly on this number."]
+      ['ai',"Hello, you've come through to Riverside — my name's Alex. Tell me what's happened and I'll make sure it reaches the right team quickly. Can I start with your name, address and best number?"],
+      ['res',"Maria Klein, 22 Test Street, Bootle, 07700 900 789."],
+      ['ai',"Thank you, Maria. Quickly — is English okay for this call, or would you prefer another language?"],
+      ['res',"English is fine."],
+      ['ai',"Thank you. What's the issue?"],
+      ['res',"We've got no running water at all — nothing from any tap in the whole house."],
+      ['ai',"That's clearly urgent and I'll treat it that way. Is it definitely affecting the whole property rather than just one tap — and is the kitchen and bathroom unusable as a result?"],
+      ['res',"Yes, the whole house. We can't use the kitchen or the toilet."],
+      ['ai',"Thank you. Have you checked with any neighbours — is it just your home, or the street? And is there anyone in the household who's elderly, unwell, or a young child or baby?"],
+      ['res',"Neighbours seem fine, so it's just us. I've got a baby, she's ten months."],
+      ['ai',"Thank you for telling me — that raises the priority and I'm noting it. Have you had any contact with us about your water before, or any recent work done?"],
+      ['res',"No, nothing recent, and I've not reported anything before."],
+      ['ai',"Understood. Given a total loss of water with a baby in the home, I'm treating this as an emergency and prioritising it immediately — no need to wait for photos. I'm creating the case now and alerting the urgent team. Someone will be in touch very shortly on this number, and I've flagged it for the fastest possible response. Please stay near your phone, Maria."]
     ],
     outcome:[
-      ['Resident','Maria Klein · 22 Test Street'],
-      ['Issue','Total loss of water supply; kitchen &amp; bathroom unusable'],
-      ['Evidence','Not required — urgent'],
+      ['Resident','Maria Klein · 22 Test Street, Bootle'],
+      ['Language','English (confirmed)'],
+      ['Issue','Total loss of water supply; kitchen &amp; toilet unusable'],
+      ['Vulnerability','Baby (10 months) in the home'],
+      ['Scope check','Neighbours unaffected — property-specific'],
+      ['Prior contact','None — first report'],
+      ['Appointment','Immediate — emergency, no booking needed'],
       ['Reference','New — no linked repair found'],
       ['Routed to','Urgent Repairs'],
-      ['Priority','URGENT — 24hr / emergency hazard'],
+      ['Priority','URGENT — 24hr emergency + vulnerability'],
       ['Logged','Highlighted in log + email handover sent']
     ]
   },
   complaint: {
     status:'On call · Complaint',
+    voice:'Contractor did not attend',
     script:[
-      ['ai',"Hello, you've come through to Riverside. I'll take a few details so I can get this to the right team. Can I take your name, address and best number?"],
-      ['res',"Dev Patel, 9 Demo Avenue, 07700 900 321."],
-      ['ai',"Thank you, Dev. What's happened?"],
-      ['res',"The contractor was booked for this morning to fix my kitchen leak and just didn't turn up. Second time now."],
-      ['ai',"I'm sorry — that's frustrating. Do you have the repair reference or the appointment date, so I can link this properly?"],
-      ['res',"Yes, the repair reference is 123456."],
-      ['ai',"Thank you. I'm linking this to repair 123456 and raising it as a complaint about the missed appointments, with the outcome you're expecting. It's going to the complaints team now, and they'll follow up."]
+      ['ai',"Hello, you've come through to Riverside — my name's Alex. I'll take a few details so I can get this to the right team. Can I take your name, address and best number to start?"],
+      ['res',"Dev Patel, 9 Demo Avenue, Walton, 07700 900 321."],
+      ['ai',"Thank you, Dev. Is English the language you'd prefer for this call, or would another suit you better?"],
+      ['res',"English, thanks."],
+      ['ai',"Of course. Please tell me what's happened."],
+      ['res',"The contractor was booked this morning to fix my kitchen leak and just didn't turn up. That's twice now."],
+      ['ai',"I'm sorry, Dev — that's genuinely frustrating, especially the second time. So I can link this to the right record, do you have the repair reference, or the dates of the appointments that were missed?"],
+      ['res',"Yes, the repair reference is 123456. They were meant to come last Tuesday and again this morning."],
+      ['ai',"Thank you, that's very helpful. Can I check — is the original kitchen leak still ongoing right now, or has it been temporarily contained? I want to make sure we don't leave you with a live problem."],
+      ['res',"It's still dripping, I've got a bucket under it. It's not flooding but it's constant."],
+      ['ai',"Understood — I'll note the leak is still active and contained, so the team can prioritise getting it seen. Aside from the missed visits, is there anything else you'd like us to address at the same time?"],
+      ['res',"No, just get the leak sorted and someone to actually turn up."],
+      ['ai',"That's completely fair. And what days or times are most convenient for you for the rearranged visit?"],
+      ['res',"I work from home, so most days work — just not a no-show again."],
+      ['ai',"Noted, and I understand. Here's what I'm doing: I'm linking this to repair 123456 and raising a formal complaint about the two missed appointments, with the outcome you want — the leak fixed and a reliable, confirmed appointment. I'm marking the leak as still active so it's prioritised, and it's going to the complaints team together with responsive repairs now. You'll get a reference for the complaint and someone will be in touch to confirm a firm time. Thank you for your patience, Dev."]
     ],
     outcome:[
-      ['Resident','Dev Patel · 9 Demo Avenue'],
-      ['Issue','Contractor no-show (x2) for kitchen leak repair'],
-      ['Evidence','Appointment history noted'],
-      ['Reference','Linked to Repair 123456'],
-      ['Routed to','Complaints Team'],
-      ['Priority','Complaint — linked to live repair'],
+      ['Resident','Dev Patel · 9 Demo Avenue, Walton'],
+      ['Language','English (confirmed)'],
+      ['Issue','Contractor no-show x2 for kitchen leak'],
+      ['Live risk','Leak still active, contained (bucket)'],
+      ['Missed dates','Last Tue + this morning — noted'],
+      ['Other issues','None — resident wants leak resolved'],
+      ['Appointment','Flexible (works from home) · firm slot to confirm'],
+      ['Reference','Linked to Repair 123456 + new complaint ref'],
+      ['Routed to','Complaints Team + Responsive Repairs'],
+      ['Priority','Complaint + active leak prioritised'],
       ['Logged','Shared log + email handover sent']
     ]
   }
 };
 
+/* ---- pacing (ms) — slowed down for readability ---- */
+var PACE = { typingLead:{ai:1100, res:750}, perChar:38, maxRead:4200, minRead:1400, gap:500 };
+
 var demoTimer = [];
-function clearDemo(){ demoTimer.forEach(t=>clearTimeout(t)); demoTimer=[]; }
+var voices = [];
+function loadVoices(){ voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : []; }
+if(window.speechSynthesis){ loadVoices(); window.speechSynthesis.onvoiceschanged = loadVoices; }
+function pickVoice(role){
+  if(!voices.length) loadVoices();
+  var en = voices.filter(function(v){ return /en(-|_)?GB/i.test(v.lang) || /english/i.test(v.name); });
+  var pool = en.length ? en : voices;
+  if(!pool.length) return null;
+  // try to use two different voices for AI vs resident
+  var female = pool.find(function(v){ return /female|Hazel|Libby|Sonia|Google UK English Female|Serena|Kate/i.test(v.name); });
+  var male   = pool.find(function(v){ return /male|George|Ryan|Daniel|Google UK English Male|Arthur/i.test(v.name); });
+  if(role==='ai') return female || pool[0];
+  return male || pool[pool.length>1?1:0];
+}
+function speak(role, text){
+  if(!document.getElementById('voiceOn').checked || !window.speechSynthesis) return;
+  var u = new SpeechSynthesisUtterance(text);
+  var v = pickVoice(role); if(v) u.voice = v;
+  u.lang = (v && v.lang) || 'en-GB';
+  u.rate = 0.96; u.pitch = role==='ai'?1.02:0.98;
+  window.speechSynthesis.speak(u);
+}
+function stopSpeech(){ if(window.speechSynthesis) window.speechSynthesis.cancel(); }
+
+function clearDemo(){ demoTimer.forEach(function(t){clearTimeout(t);}); demoTimer=[]; stopSpeech(); }
 function resetDemo(){
   clearDemo();
   document.getElementById('chat').innerHTML='';
   document.getElementById('outcome').classList.remove('show');
+  document.getElementById('demoRunning').classList.remove('show');
   document.getElementById('scenarioPick').style.display='flex';
   document.getElementById('callStatus').textContent='Incoming call — Riverside';
 }
@@ -694,35 +799,43 @@ function runScenario(key){
   chat.innerHTML='';
   document.getElementById('outcome').classList.remove('show');
   document.getElementById('scenarioPick').style.display='none';
+  document.getElementById('demoRunning').classList.add('show');
+  document.getElementById('drStatus').innerHTML='<span class="live">●</span> Call in progress…';
   document.getElementById('callStatus').textContent = sc.status;
-  var delay=400;
-  sc.script.forEach(function(line, i){
-    // typing indicator before each message
+  var delay=500;
+  sc.script.forEach(function(line){
+    var role=line[0], text=line[1];
+    // typing indicator
     demoTimer.push(setTimeout(function(){
       var t=document.createElement('div');
       t.className='typing'; t.id='typing';
       t.innerHTML='<span></span><span></span><span></span>';
       chat.appendChild(t); chat.scrollTop=chat.scrollHeight;
     }, delay));
-    delay += (line[0]==='ai'?900:650);
+    delay += PACE.typingLead[role];
+    // the message
     demoTimer.push(setTimeout(function(){
       var ty=document.getElementById('typing'); if(ty) ty.remove();
       var m=document.createElement('div');
-      m.className='msg '+line[0];
-      m.innerHTML='<span class="who">'+(line[0]==='ai'?'Hosted AI · Riverside':'Resident')+'</span>'+line[1];
+      m.className='msg '+role;
+      m.innerHTML='<span class="who">'+(role==='ai'?'Hosted AI · Riverside':'Resident')+'</span>'+text;
       chat.appendChild(m); chat.scrollTop=chat.scrollHeight;
+      speak(role, text);
     }, delay));
-    delay += Math.min(line[1].length*22, 2600);
+    var readTime = Math.min(Math.max(text.length*PACE.perChar, PACE.minRead), PACE.maxRead);
+    delay += readTime + PACE.gap;
   });
-  // show outcome
+  // outcome
   demoTimer.push(setTimeout(function(){
     document.getElementById('callStatus').textContent='Call complete ✓';
+    document.getElementById('demoRunning').classList.remove('show');
     var body=document.getElementById('outcomeBody');
     body.innerHTML = sc.outcome.map(function(r){
       return '<div class="row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>';
     }).join('');
     document.getElementById('outcome').classList.add('show');
-  }, delay+300));
+    document.getElementById('outcome').scrollIntoView({behavior:'smooth',block:'nearest'});
+  }, delay+400));
 }
 
 /* ---------- ROI CALCULATOR ---------- */
