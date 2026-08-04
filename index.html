@@ -734,21 +734,43 @@ var demoTimer = [];
 var voices = [];
 function loadVoices(){ voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : []; }
 if(window.speechSynthesis){ loadVoices(); window.speechSynthesis.onvoiceschanged = loadVoices; }
+function voiceScore(v){
+  // Higher = more natural/human. Neural/premium/online cloud voices score highest.
+  var n = v.name || '';
+  var s = 0;
+  if(/neural|natural/i.test(n)) s += 60;                 // Microsoft/Edge neural voices — very human
+  if(v.localService === false) s += 25;                  // cloud/online voices are higher quality
+  if(/google/i.test(n)) s += 20;                         // Google voices are smooth
+  if(/premium|enhanced|siri/i.test(n)) s += 30;          // Apple enhanced/Siri voices
+  // Prefer specific warm, natural-sounding UK male voices by name
+  if(/Ryan|Thomas|Oliver|Arthur|Alfie|Elliot| Dan|Daniel/i.test(n)) s += 18;
+  if(/George/i.test(n)) s += 6;                          // George is fine but a bit flat — lower boost
+  return s;
+}
 function pickVoice(role){
   if(!voices.length) loadVoices();
-  var en = voices.filter(function(v){ return /en(-|_)?GB/i.test(v.lang); });
-  if(!en.length) en = voices.filter(function(v){ return /^en/i.test(v.lang) || /english/i.test(v.name); });
+  var gb = voices.filter(function(v){ return /en(-|_)?GB/i.test(v.lang); });
+  var en = gb.length ? gb : voices.filter(function(v){ return /^en/i.test(v.lang) || /english/i.test(v.name); });
   var pool = en.length ? en : voices;
   if(!pool.length) return null;
-  // preferred UK male voices (James, the agent) by name, best first
-  var maleNames = /George|Ryan|Daniel|Arthur|Google UK English Male|Microsoft (George|Ryan)|male|man/i;
-  var femaleNames = /Sonia|Libby|Hazel|Serena|Kate|Google UK English Female|Microsoft (Sonia|Hazel|Libby)|female|woman/i;
-  var male   = pool.find(function(v){ return maleNames.test(v.name); });
-  var female = pool.find(function(v){ return femaleNames.test(v.name); });
-  if(role==='ai'){            // James — UK male
-    return male || pool[0];
+
+  var maleNames   = /Ryan|Thomas|Oliver|Arthur|Alfie|Elliot|George|Daniel|Guy|male\b|\bman\b|Google UK English Male|Microsoft (George|Ryan)/i;
+  var femaleNames = /Sonia|Libby|Hazel|Serena|Kate|Olivia|Maisie|Aria|Jenny|female|woman|Google UK English Female|Microsoft (Sonia|Hazel|Libby)/i;
+
+  function best(filterFn){
+    var cands = pool.filter(filterFn);
+    if(!cands.length) return null;
+    cands.sort(function(a,b){ return voiceScore(b) - voiceScore(a); }); // most natural first
+    return cands[0];
   }
-  // resident — a different, contrasting voice
+  var male   = best(function(v){ return maleNames.test(v.name); });
+  var female = best(function(v){ return femaleNames.test(v.name); });
+
+  if(role==='ai'){
+    // James — the warmest, most natural UK male we can find; else best-scoring voice overall
+    return male || best(function(){ return true; }) || pool[0];
+  }
+  // resident — a clearly different, natural voice (prefer female to contrast with James)
   return female || pool.find(function(v){ return v!==male; }) || pool[0];
 }
 function stopSpeech(){ if(window.speechSynthesis) window.speechSynthesis.cancel(); }
@@ -762,18 +784,30 @@ function resetDemo(){
   document.getElementById('scenarioPick').style.display='flex';
   document.getElementById('callStatus').textContent='Incoming call — Riverside';
 }
+function humanise(text){
+  // Add gentle natural pauses so delivery is less clipped/robotic.
+  return text
+    .replace(/\s—\s/g, ', ')      // em-dashes -> comma pauses read more naturally
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 function speakSynced(role, text, onDone){
   // Speak and call onDone when finished. If voice off or unsupported, onDone is null-driven by caller.
   if(!document.getElementById('voiceOn').checked || !window.speechSynthesis){ if(onDone) onDone(); return; }
-  var u = new SpeechSynthesisUtterance(text);
+  var u = new SpeechSynthesisUtterance(humanise(text));
   var v = pickVoice(role); if(v) u.voice = v;
   u.lang = (v && v.lang) || 'en-GB';
-  u.rate = 0.95; u.pitch = role==='ai'?0.92:1.0;
+  if(role==='ai'){
+    // James: softer, warmer, unhurried — slightly slower with a natural, not-too-low pitch
+    u.rate = 0.92; u.pitch = 0.96; u.volume = 0.92;
+  } else {
+    u.rate = 0.97; u.pitch = 1.02; u.volume = 1.0;
+  }
   var done=false;
   u.onend = function(){ if(!done){ done=true; if(onDone) onDone(); } };
   u.onerror = function(){ if(!done){ done=true; if(onDone) onDone(); } };
   // safety fallback in case onend never fires (some browsers): estimate + buffer
-  var est = Math.min(Math.max(text.length*55, 2500), 14000);
+  var est = Math.min(Math.max(text.length*58, 2500), 15000);
   demoTimer.push(setTimeout(function(){ if(!done){ done=true; if(onDone) onDone(); } }, est));
   window.speechSynthesis.speak(u);
 }
